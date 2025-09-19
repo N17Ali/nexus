@@ -1,0 +1,38 @@
+services:
+  # The SQL Server Database Service
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: nexus_sql_db
+    environment:
+      - SA_PASSWORD=${DB_PASSWORD} # Use environment variable
+      - ACCEPT_EULA=Y
+    ports:
+      - "1443:1433" # Map host port to container port
+    volumes:
+      - mssql_data:/var/opt/mssql
+
+  # The .NET API Service (HTTP only)
+  app:
+    image: nexus-api:1.0
+    container_name: nexus_api_app
+    build:
+      context: .
+      dockerfile: Dockerfile # Path to Dockerfile
+    depends_on:
+      - db # Ensures the DB starts before the app
+    ports:
+      - "8080:8080" # Map HTTP port
+    environment:
+      # Tell the app to listen on port 8080 for HTTP traffic
+      - ASPNETCORE_URLS=http://+:8080
+      # Define the connection string to connect to the 'db' service
+      - ConnectionStrings__DefaultConnection=Server=db;Database=NexusDB;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True;
+      # JWT Settings
+      - JWTSETTINGS__SECRETKEY=${JWTSETTINGS__SECRETKEY}
+      - JWTSETTINGS__ISSUER=${JWTSETTINGS__ISSUER}
+      - JWTSETTINGS__AUDIENCE=${JWTSETTINGS__AUDIENCE}
+      # Seed Data
+      - SEED_ADMIN_PASSWORD=${ADMIN_PASSWORD}
+
+volumes:
+  mssql_data:
